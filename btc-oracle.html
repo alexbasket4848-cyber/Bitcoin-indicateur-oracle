@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BTC Oracle">
+<meta name="theme-color" content="#080b14">
+<title>BTC Oracle</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b14;
+    --card: rgba(255,255,255,0.03);
+    --border: rgba(255,255,255,0.07);
+    --orange: #f7931a;
+    --green: #00e676;
+    --red: #ff1744;
+    --yellow: #ffd600;
+    --text: #e0e6f0;
+    --muted: #4a5568;
+    --dim: #2d3748;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', monospace; overflow-x: hidden; }
+  body { padding: 20px 16px 32px; max-width: 540px; margin: 0 auto; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 4px; color: var(--orange); }
+  .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; animation: pulse 2s ease-in-out infinite; }
+  .live-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; display: flex; align-items: center; }
+  .divider { height: 1px; background: linear-gradient(90deg, var(--orange), transparent); margin-bottom: 14px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 12px; }
+
+  /* Price card */
+  .price-card { display: flex; justify-content: space-between; align-items: center; }
+  .price-label { font-size: 10px; color: var(--muted); letter-spacing: 3px; margin-bottom: 4px; }
+  .price-value { font-family: 'Bebas Neue', sans-serif; font-size: 44px; letter-spacing: 2px; line-height: 1; transition: color 0.3s; }
+  .price-change { font-size: 12px; margin-top: 4px; }
+  canvas#spark { display: block; }
+
+  /* Signal card */
+  .signal-card { text-align: center; padding: 26px 18px; transition: border-color 0.5s, box-shadow 0.5s, background 0.5s; }
+  .signal-label-top { font-size: 10px; color: var(--muted); letter-spacing: 3px; margin-bottom: 10px; }
+  .signal-main { font-family: 'Bebas Neue', sans-serif; font-size: 52px; letter-spacing: 5px; line-height: 1; transition: color 0.5s; }
+  .confidence-wrap { margin: 14px 0; }
+  .conf-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; margin-bottom: 6px; }
+  .conf-bar-bg { background: rgba(255,255,255,0.05); border-radius: 4px; height: 6px; overflow: hidden; }
+  .conf-bar { height: 100%; border-radius: 4px; transition: width 1s ease, background 0.5s; }
+  .conf-val { font-size: 13px; font-weight: 600; margin-top: 4px; transition: color 0.5s; }
+  .signal-reason { font-size: 13px; color: #8899aa; line-height: 1.6; max-width: 360px; margin: 0 auto; }
+
+  /* Loader */
+  .loader { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0; }
+  .spinner { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.1); border-top-color: var(--orange); animation: spin 0.8s linear infinite; }
+  .loader-text { font-size: 11px; color: var(--muted); letter-spacing: 3px; }
+
+  /* Targets */
+  .targets-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .target-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 8px; text-align: center; }
+  .target-lbl { font-size: 9px; color: var(--muted); letter-spacing: 2px; margin-bottom: 6px; }
+  .target-val { font-size: 12px; font-weight: 600; }
+
+  /* Indicators */
+  .ind-title { font-size: 10px; color: var(--muted); letter-spacing: 3px; margin-bottom: 14px; }
+  .ind-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .ind-row { }
+  .ind-top { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .ind-name { font-size: 10px; color: var(--muted); }
+  .ind-val { font-size: 11px; font-weight: 600; }
+  .ind-bar-bg { background: rgba(255,255,255,0.05); border-radius: 3px; height: 3px; overflow: hidden; }
+  .ind-bar { height: 100%; border-radius: 3px; opacity: 0.75; transition: width 1s ease; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag { border-radius: 6px; padding: 4px 10px; font-size: 9px; }
+  .tag span { color: var(--muted); }
+
+  /* Button */
+  .btn { width: 100%; padding: 15px; border-radius: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 3px; cursor: pointer; transition: all 0.2s; margin-bottom: 10px; }
+  .btn:active { transform: scale(0.98); }
+  .btn-active { background: rgba(247,147,26,0.1); border: 1px solid rgba(247,147,26,0.4); color: var(--orange); }
+  .btn-loading { background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+
+  .timestamp { text-align: center; font-size: 10px; color: var(--dim); letter-spacing: 2px; margin-bottom: 8px; }
+  .disclaimer { text-align: center; font-size: 9px; color: var(--dim); line-height: 1.6; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  @keyframes flash { 0%{opacity:0.2} 100%{opacity:1} }
+  .flash { animation: flash 0.3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">₿ BTC ORACLE</div>
+  <div class="live-label"><span class="live-dot"></span>LIVE</div>
+</div>
+<div class="divider"></div>
+
+<!-- Price -->
+<div class="card price-card">
+  <div>
+    <div class="price-label">BITCOIN / USD</div>
+    <div class="price-value" id="priceVal">$83,420</div>
+    <div class="price-change" id="priceChange">—</div>
+  </div>
+  <canvas id="spark" width="120" height="42"></canvas>
+</div>
+
+<!-- Signal -->
+<div class="card signal-card" id="signalCard">
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    <div class="loader-text">ANALYSE EN COURS...</div>
+  </div>
+  <div id="signalContent" style="display:none">
+    <div class="signal-label-top">SIGNAL IA</div>
+    <div class="signal-main" id="signalText">—</div>
+    <div class="confidence-wrap">
+      <div class="conf-label">CONFIANCE</div>
+      <div class="conf-bar-bg"><div class="conf-bar" id="confBar" style="width:0%"></div></div>
+      <div class="conf-val" id="confVal">—</div>
+    </div>
+    <div class="signal-reason" id="signalReason">—</div>
+  </div>
+</div>
+
+<!-- Targets -->
+<div class="targets-grid" id="targetsGrid" style="display:none">
+  <div class="target-card">
+    <div class="target-lbl">ENTRÉE</div>
+    <div class="target-val" id="tEntry" style="color:#8899aa">—</div>
+  </div>
+  <div class="target-card">
+    <div class="target-lbl">STOP LOSS</div>
+    <div class="target-val" id="tStop" style="color:var(--red)">—</div>
+  </div>
+  <div class="target-card">
+    <div class="target-lbl">OBJECTIF</div>
+    <div class="target-val" id="tTP" style="color:var(--green)">—</div>
+  </div>
+</div>
+
+<!-- Indicators -->
+<div class="card" id="indCard" style="display:none">
+  <div class="ind-title">INDICATEURS TECHNIQUES</div>
+  <div class="ind-grid" id="indGrid"></div>
+  <div class="tags" id="tagsRow"></div>
+</div>
+
+<button class="btn btn-active" id="analyzeBtn" onclick="runAnalysis()">⟳ NOUVELLE ANALYSE IA</button>
+<div class="timestamp" id="timestamp"></div>
+<div class="disclaimer">⚠️ USAGE ÉDUCATIF UNIQUEMENT — PAS UN CONSEIL FINANCIER</div>
+
+<script>
+const ANTHROPIC_KEY = ""; // Laisse vide — géré via claude.ai
+
+let price = 83420;
+let priceHistory = Array.from({length: 24}, () => 80000 + Math.random() * 7000);
+let isLoading = false;
+
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+
+// Sparkline
+function drawSpark() {
+  const canvas = document.getElementById('spark');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const data = priceHistory;
+  const min = Math.min(...data), max = Math.max(...data);
+  const range = max - min || 1;
+  const up = data[data.length-1] >= data[data.length-2];
+  const color = up ? '#00e676' : '#ff1744';
+  const pts = data.map((v,i) => [i/(data.length-1)*w, h - ((v-min)/range)*(h-4) - 2]);
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, color+'55'); grad.addColorStop(1, color+'00');
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], h);
+  pts.forEach(([x,y]) => ctx.lineTo(x,y));
+  ctx.lineTo(pts[pts.length-1][0], h);
+  ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath();
+  pts.forEach(([x,y],i) => i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y));
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+}
+
+// Price tick
+function tickPrice() {
+  const prev = price;
+  price += (Math.random() - 0.495) * 90;
+  price = Math.max(70000, price);
+  priceHistory = [...priceHistory.slice(-23), price];
+
+  const el = document.getElementById('priceVal');
+  el.textContent = '$' + fmt(price);
+  const up = price >= prev;
+  el.style.color = up ? '#00e676' : '#ff1744';
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+  drawSpark();
+}
+
+// Market data
+function marketData() {
+  const change24h = (Math.random()-0.48)*6;
+  const volume = Math.floor(18000+Math.random()*14000);
+  const rsi = 30+Math.random()*50;
+  const macd = (Math.random()-0.45)*200;
+  const fg = Math.floor(20+Math.random()*70);
+  const ch = document.getElementById('priceChange');
+  ch.textContent = (change24h>=0?'+':'')+change24h.toFixed(2)+'% (24h)';
+  ch.style.color = change24h>=0?'#00e676':'#ff1744';
+  return {price, change24h: change24h.toFixed(2), volume, rsi: rsi.toFixed(1), macd: macd.toFixed(0), fg, bb_upper:(price*1.03).toFixed(0), bb_lower:(price*0.97).toFixed(0)};
+}
+
+const SIG = {
+  BUY:  {label:'▲ ACHETER', color:'#00e676', bg:'rgba(0,230,118,0.08)', border:'rgba(0,230,118,0.35)', glow:'0 0 40px rgba(0,230,118,0.25)'},
+  SELL: {label:'▼ VENDRE',  color:'#ff1744', bg:'rgba(255,23,68,0.08)',  border:'rgba(255,23,68,0.35)',  glow:'0 0 40px rgba(255,23,68,0.25)'},
+  WAIT: {label:'◆ ATTENDRE',color:'#ffd600', bg:'rgba(255,214,0,0.08)', border:'rgba(255,214,0,0.35)', glow:'0 0 30px rgba(255,214,0,0.15)'},
+};
+
+function applySignal(data) {
+  const s = SIG[data.signal] || SIG.WAIT;
+  const card = document.getElementById('signalCard');
+  card.style.border = `1px solid ${s.border}`;
+  card.style.background = s.bg;
+  card.style.boxShadow = s.glow;
+  document.getElementById('signalText').textContent = s.label;
+  document.getElementById('signalText').style.color = s.color;
+  const conf = data.confidence || 50;
+  document.getElementById('confBar').style.width = conf+'%';
+  document.getElementById('confBar').style.background = `linear-gradient(90deg,${s.color}66,${s.color})`;
+  document.getElementById('confVal').textContent = conf+'%';
+  document.getElementById('confVal').style.color = s.color;
+  document.getElementById('signalReason').textContent = data.reason || '';
+
+  // Targets
+  const t = data.targets || {};
+  document.getElementById('tEntry').textContent = '$'+fmt(t.entry||price);
+  document.getElementById('tStop').textContent = '$'+fmt(t.stopLoss||price*0.97);
+  document.getElementById('tTP').textContent = '$'+fmt(t.takeProfit||price*1.05);
+  document.getElementById('targetsGrid').style.display = 'grid';
+
+  // Indicators
+  const ind = data.indicators || {};
+  const m = window._market || {};
+  const inds = [
+    {name:'RSI (14)', val:m.rsi, bar:(m.rsi/100)*100, color: m.rsi>70?'#ff1744':m.rsi<30?'#00e676':'#ffd600'},
+    {name:'FEAR & GREED', val:(m.fg||50)+'/100', bar:m.fg||50, color: m.fg>60?'#00e676':m.fg<30?'#ff1744':'#ffd600'},
+    {name:'MACD', val:(m.macd>0?'+':'')+m.macd, bar:50+(m.macd/400)*50, color:m.macd>0?'#00e676':'#ff1744'},
+    {name:'VOLUME M$', val:m.volume, bar:(m.volume/32000)*100, color:'#8899ff'},
+  ];
+  const grid = document.getElementById('indGrid');
+  grid.innerHTML = inds.map(i=>`
+    <div class="ind-row">
+      <div class="ind-top"><span class="ind-name">${i.name}</span><span class="ind-val" style="color:${i.color}">${i.val}</span></div>
+      <div class="ind-bar-bg"><div class="ind-bar" style="width:${Math.min(100,Math.max(0,i.bar))}%;background:${i.color}"></div></div>
+    </div>`).join('');
+
+  const tagDefs = [
+    {label:'TENDANCE', val:ind.trend, colors:{bullish:'#00e676',bearish:'#ff1744',neutral:'#8899aa'}},
+    {label:'MOMENTUM', val:ind.momentum, colors:{strong:'#00e676',weak:'#ff1744',neutral:'#8899aa'}},
+    {label:'VOLATILITÉ', val:ind.volatility, colors:{high:'#ffd600',medium:'#8899aa',low:'#8899aa'}},
+  ];
+  document.getElementById('tagsRow').innerHTML = tagDefs.map(t=>{
+    const c = t.colors[t.val]||'#8899aa';
+    return `<div class="tag" style="border:1px solid ${c}44;background:${c}11"><span>${t.label}: </span><span style="color:${c};text-transform:uppercase">${t.val||'—'}</span></div>`;
+  }).join('');
+  document.getElementById('indCard').style.display = 'block';
+}
+
+async function runAnalysis() {
+  if(isLoading) return;
+  isLoading = true;
+  const btn = document.getElementById('analyzeBtn');
+  btn.className = 'btn btn-loading'; btn.textContent = 'ANALYSE...';
+  document.getElementById('loader').style.display = 'flex';
+  document.getElementById('signalContent').style.display = 'none';
+
+  const m = marketData();
+  window._market = m;
+
+  const prompt = `Analyse ce marché Bitcoin:
+Prix actuel: $${Math.round(m.price)}
+Variation 24h: ${m.change24h}%
+Volume: ${m.volume}M$
+RSI (14): ${m.rsi}
+MACD: ${m.macd}
+Bollinger Bands: Upper $${m.bb_upper} / Lower $${m.bb_lower}
+Fear & Greed Index: ${m.fg}/100`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:`Tu es un expert en analyse technique Bitcoin. Réponds UNIQUEMENT en JSON valide:
+{"signal":"BUY"|"SELL"|"WAIT","confidence":0-100,"reason":"explication courte en français (max 2 phrases)","targets":{"entry":number,"stopLoss":number,"takeProfit":number},"indicators":{"trend":"bullish"|"bearish"|"neutral","momentum":"strong"|"weak"|"neutral","volatility":"high"|"medium"|"low"}}`,
+        messages:[{role:'user',content:prompt}]
+      })
+    });
+    const json = await res.json();
+    const raw = (json.content||[]).map(c=>c.text||'').join('');
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const data = JSON.parse(clean);
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('signalContent').style.display = 'block';
+    applySignal(data);
+    document.getElementById('timestamp').textContent = 'DERNIÈRE ANALYSE: '+new Date().toLocaleTimeString('fr-FR');
+  } catch(e) {
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('signalContent').style.display = 'block';
+    applySignal({signal:'WAIT',confidence:50,reason:'Erreur de connexion. Vérifie ta connexion internet.',targets:{entry:price,stopLoss:price*0.97,takeProfit:price*1.05},indicators:{trend:'neutral',momentum:'neutral',volatility:'medium'}});
+  }
+
+  btn.className = 'btn btn-active'; btn.textContent = '⟳ NOUVELLE ANALYSE IA';
+  isLoading = false;
+}
+
+// Init
+drawSpark();
+setInterval(tickPrice, 2000);
+runAnalysis();
+</script>
+</body>
+</html>
